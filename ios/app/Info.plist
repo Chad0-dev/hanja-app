@@ -33,7 +33,7 @@
       </dict>
     </array>
     <key>CFBundleVersion</key>
-    <string>1.1.3</string>
+    <string>1.1.5</string>
     <key>GADApplicationIdentifier</key>
     <string>ca-app-pub-3195009493032065~6057854187</string>
     <key>GADDelayAppMeasurementInit</key>

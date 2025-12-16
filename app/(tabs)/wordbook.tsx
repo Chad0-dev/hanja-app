@@ -562,14 +562,14 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   idiomWord: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
     textAlign: 'center',
     color: AppColors.ink,
     marginBottom: 6,
   },
   idiomPronunciation: {
-    fontSize: 16,
+    fontSize: 14,
     textAlign: 'center',
     color: AppColors.inkLight,
     marginBottom: 8,

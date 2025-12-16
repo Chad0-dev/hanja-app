@@ -19,7 +19,7 @@ interface MenuItem {
 }
 
 const menuItems: MenuItem[] = [
-  { id: 'hanja-quiz', title: '한자 문제' },
+  { id: 'hanja-quiz', title: '한자문제' },
   { id: 'four-character-idiom', title: '사자성어' },
   { id: 'store', title: '상점' },
   { id: 'settings', title: '설정' },
@@ -49,12 +49,12 @@ export const HamburgerMenu: React.FC = () => {
       // 도움말 페이지로 이동
       router.push('/(tabs)/help');
     } else if (item.id === 'hanja-quiz') {
-      // 준비중 알럿 표시
-      Alert.alert('알림', '한자 문제 기능은 준비 중 입니다.');
-  } else if (item.id === 'four-character-idiom') {
+      // 한자 문제 페이지로 이동
+      router.push('/(tabs)/quiz');
+    } else if (item.id === 'four-character-idiom') {
       // 사자성어 페이지로 이동
       router.push('/(tabs)/four-character-idiom');
-  } else {
+    } else {
       // 다른 메뉴 아이템들
       Alert.alert('알림', `${item.title} 기능은 준비 중입니다.`);
     }
