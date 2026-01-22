@@ -1,4 +1,4 @@
-import { AdBannerSafe, getAdUnitId } from '@/src/components';
+import { AdBannerSafe, IconSymbol, getAdUnitId } from '@/src/components';
 import { AppColors } from '@/src/constants/AppColors';
 import { characterData } from '@/src/data/characterData';
 import { fourCharacterIdioms } from '@/src/data/fourCharacterIdioms';
@@ -14,6 +14,7 @@ import {
   Dimensions,
   FlatList,
   ImageBackground,
+  Modal,
   StyleSheet,
   Text,
   TextInput,
@@ -28,11 +29,13 @@ const IDIOM_CARD_WIDTH = (width - 80) / 3;
 
 type TabType = 'characters' | 'words' | 'idioms';
 
+type SelectedGrade = HanjaGrade | '전체';
+
 const wordData = wordDataJson as HanjaWordCard[];
 
 export default function WordbookScreen() {
   const [activeTab, setActiveTab] = useState<TabType>('words');
-  const [selectedGrade, setSelectedGrade] = useState<HanjaGrade>('8급');
+  const [selectedGrade, setSelectedGrade] = useState<SelectedGrade>('전체');
   const [showGradeDropdown, setShowGradeDropdown] = useState(false);
   const [words, setWords] = useState<HanjaWordCard[]>([]);
   const [characters, setCharacters] = useState<HanjaCharacter[]>([]);
@@ -41,10 +44,12 @@ export default function WordbookScreen() {
   const [bookmarkedWords, setBookmarkedWords] = useState<Set<string>>(
     new Set()
   );
+  const [studyCard, setStudyCard] = useState<HanjaWordCard | null>(null);
+  const [isStudyModalVisible, setStudyModalVisible] = useState(false);
+  const [studyBookmarked, setStudyBookmarked] = useState(false);
   const bookmarkedIdiomIds = useAppStore(state => state.bookmarkedIdiomIds);
-  const toggleIdiomBookmark = useAppStore(state => state.toggleIdiomBookmark);
 
-  const grades: HanjaGrade[] = ['8급', '7급', '6급', '5급', '4급', '3급'];
+  const grades: SelectedGrade[] = ['전체', '8급', '7급', '6급', '5급', '4급', '3급'];
   const characterMap = React.useMemo(() => {
     const map = new Map<string, HanjaCharacter>();
     characterData.forEach(char => map.set(char.character, char));
@@ -89,11 +94,12 @@ export default function WordbookScreen() {
   };
 
   // 급수별 데이터 로드
-  const loadData = async (grade: HanjaGrade) => {
+  const loadData = async (grade: SelectedGrade) => {
     setLoading(true);
     try {
       // 직접 데이터에서 해당 급수 필터링
-      const wordsData = wordData.filter(word => word.grade === grade);
+      const wordsData =
+        grade === '전체' ? wordData : wordData.filter(word => word.grade === grade);
 
       setWords(wordsData);
 
@@ -138,7 +144,7 @@ export default function WordbookScreen() {
 
   const filteredIdioms = React.useMemo(() => {
     return fourCharacterIdioms
-      .filter(idiom => idiom.grade === selectedGrade)
+      .filter(idiom => selectedGrade === '전체' || idiom.grade === selectedGrade)
       .map(idiom => ({
         ...idiom,
         characters: idiom.characters.map((char, index) => {
@@ -182,16 +188,22 @@ export default function WordbookScreen() {
     );
   };
 
-  // 북마크 토글 (현재는 단어만 지원, characters는 words에 따라 활성화)
-  const toggleFavorite = async (id: string) => {
-    if (activeTab === 'words') {
-      await handleToggleBookmark(id);
-    }
-    // characters는 클릭해도 아무 동작하지 않음 (단어에 의해 자동 활성화)
-  };
-
   const renderCharacterCard = ({ item }: { item: HanjaCharacter }) => {
     const isBookmarked = isCharacterBookmarked(item.id);
+    const handlePress = () => {
+      const pseudoCard: HanjaWordCard = {
+        id: item.id,
+        word: item.character,
+        pronunciation: item.pronunciation,
+        meaning: item.meaning,
+        grade: selectedGrade === '전체' ? '8급' : selectedGrade,
+        isMemorized: false,
+        characters: [item],
+        relatedWords: { leftSwipe: [], rightSwipe: [] },
+      };
+      setStudyCard(pseudoCard);
+      setStudyModalVisible(true);
+    };
 
     return (
       <TouchableOpacity
@@ -199,7 +211,7 @@ export default function WordbookScreen() {
           styles.card,
           isBookmarked ? styles.favoriteCard : styles.normalCard,
         ]}
-        onPress={() => toggleFavorite(item.id)}
+        onPress={handlePress}
       >
         <Text
           style={[styles.cardCharacter, isBookmarked && styles.favoriteText]}
@@ -218,6 +230,11 @@ export default function WordbookScreen() {
 
   const renderWordCard = ({ item }: { item: HanjaWordCard }) => {
     const isBookmarked = bookmarkedWords.has(item.id);
+    const handlePress = () => {
+      setStudyCard(item);
+      setStudyBookmarked(isBookmarked);
+      setStudyModalVisible(true);
+    };
 
     return (
       <TouchableOpacity
@@ -225,7 +242,7 @@ export default function WordbookScreen() {
           styles.card,
           isBookmarked ? styles.favoriteCard : styles.normalCard,
         ]}
-        onPress={() => toggleFavorite(item.id)}
+        onPress={handlePress}
       >
         <Text
           style={[
@@ -378,7 +395,20 @@ export default function WordbookScreen() {
                     ? styles.favoriteCard
                     : styles.normalCard,
                 ]}
-                onPress={() => toggleIdiomBookmark(item.id)}
+                onPress={() => {
+                  const idiomCard: HanjaWordCard = {
+                    id: item.id,
+                    word: item.word,
+                    pronunciation: item.pronunciation,
+                    meaning: item.meaning,
+                    grade: item.grade,
+                    isMemorized: false,
+                    characters: item.characters,
+                    relatedWords: { leftSwipe: [], rightSwipe: [] },
+                  };
+                  setStudyCard(idiomCard);
+                  setStudyModalVisible(true);
+                }}
                 activeOpacity={0.8}
               >
                 <Text
@@ -434,6 +464,71 @@ export default function WordbookScreen() {
 
       {/* 하단 광고 배너 - 안전한 AdMob 배너 */}
       <AdBannerSafe adUnitId={getAdUnitId('banner')} />
+
+      <Modal
+        visible={isStudyModalVisible}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setStudyModalVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPressOut={() => setStudyModalVisible(false)}
+        >
+          <View style={styles.modalCard}>
+            {studyCard && (
+              <View style={styles.modalContent}>
+                <TouchableOpacity
+                  style={[
+                    styles.bookmarkIconWrapper,
+                    studyBookmarked && styles.bookmarkIconWrapperActive,
+                  ]}
+                  onPress={async () => {
+                    try {
+                      const newState = await toggleWordBookmark(studyCard.id);
+                      setStudyBookmarked(newState);
+                      // 리스트 상태도 동기화
+                      setBookmarkedWords(prev => {
+                        const next = new Set(prev);
+                        if (newState) next.add(studyCard.id);
+                        else next.delete(studyCard.id);
+                        return next;
+                      });
+                    } catch (e) {
+                      // ignore
+                    }
+                  }}
+                >
+                  <IconSymbol
+                    size={22}
+                    name="book.fill"
+                    color={
+                      studyBookmarked
+                        ? AppColors.brown
+                        : 'rgba(44, 24, 16, 0.4)'
+                    }
+                  />
+                </TouchableOpacity>
+                <Text style={styles.modalWord}>{studyCard.word}</Text>
+                <Text style={styles.modalPronunciation}>
+                  {studyCard.pronunciation}
+                </Text>
+                <Text style={styles.modalMeaning}>{studyCard.meaning}</Text>
+                <View style={styles.modalSeparator} />
+                <Text style={styles.modalChars}>
+                  {studyCard.characters
+                    .map(
+                      char =>
+                        `${char.character} ${char.meaning} ${char.pronunciation}`
+                    )
+                    .join('   ')}
+                </Text>
+              </View>
+            )}
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </ImageBackground>
   );
 }
@@ -544,6 +639,69 @@ const styles = StyleSheet.create({
     paddingBottom: 120,
     paddingHorizontal: 8,
     gap: 4,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: 300,
+    backgroundColor: '#faf8f5',
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: AppColors.beige,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+  modalClose: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    zIndex: 10,
+  },
+  modalCloseText: {
+    fontSize: 16,
+    color: AppColors.ink,
+  },
+  modalContent: {
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 8,
+  },
+  modalWord: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: AppColors.ink,
+  },
+  modalPronunciation: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: AppColors.ink,
+  },
+  modalMeaning: {
+    fontSize: 16,
+    color: AppColors.inkLight,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  modalSeparator: {
+    width: '100%',
+    height: 1,
+    backgroundColor: AppColors.beige,
+    marginVertical: 8,
+  },
+  modalChars: {
+    fontSize: 13,
+    color: AppColors.inkLight,
+    textAlign: 'center',
+    lineHeight: 18,
   },
   idiomRow: {
     justifyContent: 'space-between',
@@ -675,5 +833,24 @@ const styles = StyleSheet.create({
     borderColor: AppColors.beige,
     fontSize: 16,
     color: AppColors.ink,
+  },
+
+  bookmarkIconWrapper: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    backgroundColor: '#f8f6f2',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  bookmarkIconWrapperActive: {
+  },
+  bookmarkIconText: {
+    fontSize: 16,
+    color: AppColors.inkLight,
+  },
+  bookmarkIconTextActive: {
+    color: AppColors.brown,
   },
 });
